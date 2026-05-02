@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사상체질 심리검사 (80문항)</title>
+    <style>
+        body { font-family: 'Pretendard', -apple-system, sans-serif; line-height: 1.6; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f8f9fa; color: #333; }
+        .container { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        h1 { text-align: center; color: #1a1a1a; margin-bottom: 10px; }
+        .desc { text-align: center; color: #666; margin-bottom: 30px; font-size: 0.9em; }
+        .progress-container { position: sticky; top: 0; background: white; padding: 10px 0; z-index: 100; border-bottom: 1px solid #eee; }
+        .progress-bar { height: 8px; background: #eee; border-radius: 4px; }
+        .progress-fill { height: 100%; width: 0%; background: #4dabf7; border-radius: 4px; transition: width 0.3s; }
+        .question-block { margin-bottom: 20px; padding: 25px; border-radius: 12px; border: 1px solid #f1f3f5; transition: all 0.3s ease; }
+        .question-text { font-size: 1.1em; font-weight: 600; margin-bottom: 15px; display: block; }
+        .options { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 15px; border-radius: 10px; }
+        .option-label { font-size: 0.85em; color: #868e96; width: 70px; text-align: center; }
+        .option-item { flex: 1; text-align: center; }
+        input[type="radio"] { width: 20px; height: 20px; cursor: pointer; }
+        button { display: block; width: 100%; padding: 20px; background: #339af0; color: white; border: none; border-radius: 10px; font-size: 1.2em; font-weight: bold; cursor: pointer; margin-top: 40px; }
+        button:hover { background: #228be6; }
+        .result-box { display: none; margin-top: 40px; padding: 30px; border: 2px solid #339af0; border-radius: 15px; background: #f0f7ff; }
+        .type-row { margin: 15px 0; }
+        .type-info { display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: bold; }
+        .bar-bg { height: 24px; background: #e9ecef; border-radius: 12px; overflow: hidden; }
+        .bar-fill { height: 100%; transition: width 1s ease-out; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>사상체질 심리검사</h1>
+    <p class="desc">자신에게 해당되는 정도를 선택해 주세요. (80문항 무작위 출제)</p>
+    
+    <div class="progress-container">
+        <div id="progressText" style="font-size: 0.8em; text-align: right; margin-bottom: 5px;">0 / 80</div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    
+    <div id="quiz"></div>
+
+    <button onclick="calculateResult()">결과 분석하기</button>
+
+    <div id="result" class="result-box">
+        <h2 style="text-align: center;">분석 리포트</h2>
+        <div id="charts"></div>
+        <div id="summary" style="margin-top: 25px; padding: 20px; background: white; border-radius: 10px; line-height: 1.8; border: 1px solid #d0e4ff;"></div>
+    </div>
+</div>
+
+<script>
+// 문항 데이터
+const rawQuestions = [
+    // 태양인 (20문항)
+    { t: "처음 본 사람에게도 거리낌 없이 말을 걸고 금방 친해진다.", type: "태양", isKey: true },
+    { t: "남들이 생각지 못한 기발한 아이디어나 독창적인 의견을 자주 낸다.", type: "태양", isKey: true },
+    { t: "계획이 서면 앞뒤 재지 않고 즉시 실행에 옮기는 편이다.", type: "태양", isKey: true },
+    { t: "자신의 주관이 너무 뚜렷하여 남의 말을 듣지 않는다는 소리를 듣는다.", type: "태양", isKey: true },
+    { t: "사회적 불의나 문제에 대해 강하게 목소리를 내고 참여하고 싶어 한다.", type: "태양", isKey: true },
+    { t: "대인관계 폭이 매우 넓고 사교적인 활동을 즐긴다.", type: "태양", isKey: false },
+    { t: "소소한 일상보다는 거시적인 담론이나 미래의 비전에 관심이 많다.", type: "태양", isKey: false },
+    { t: "성격이 급하여 결과를 확인하기 전까지는 마음을 놓지 못한다.", type: "태양", isKey: false },
+    { t: "감정이 격해지면 폭발하듯 화를 냈다가 금방 잊어버린다.", type: "태양", isKey: false },
+    { t: "어떠한 난관이 닥쳐도 굴하지 않고 뚫고 나가는 힘이 있다.", type: "태양", isKey: false },
+    { t: "리더십이 강해 어떤 모임에서든 주도권을 잡는 편이다.", type: "태양", isKey: false },
+    { t: "남에게 간섭받는 것을 매우 싫어하며 독립적으로 행동한다.", type: "태양", isKey: false },
+    { t: "영웅적인 기질이 있다는 생각을 스스로 해본 적이 있다.", type: "태양", isKey: false },
+    { t: "사소한 실수를 크게 개의치 않고 털어버리는 편이다.", type: "태양", isKey: false },
+    { t: "새로운 환경에 적응하는 속도가 매우 빠르다.", type: "태양", isKey: false },
+    { t: "직관이 뛰어나 사물의 본질을 한눈에 꿰뚫어 보는 편이다.", type: "태양", isKey: false },
+    { t: "주변 사람들에게 시원시원하고 호탕하다는 평가를 받는다.", type: "태양", isKey: false },
+    { t: "명예를 소중히 여기며 자존심이 매우 강하다.", type: "태양", isKey: false },
+    { t: "일의 과정보다는 결과를 도출해내는 능력이 탁월하다.", type: "태양", isKey: false },
+    { t: "가끔은 주변 상황을 살피지 않고 자기 고집대로만 밀고 나간다.", type: "태양", isKey: false },
+    // 소양인 (20문항)
+    { t: "매사에 민첩하고 몸가짐이 가벼우며 행동이 빠르다.", type: "소양", isKey: true },
+    { t: "솔직 담백하여 감정이 얼굴이나 행동에 바로 드러나는 편이다.", type: "소양", isKey: true },
+    { t: "밖으로 나가 활동하는 것을 좋아하며 집안에 있으면 답답함을 느낀다.", type: "소양", isKey: true },
+    { t: "판단이 매우 빠르고 임기응변에 강하여 위기를 잘 모면한다.", type: "소양", isKey: true },
+    { t: "봉사 정신이 투철하여 남의 일에 발 벗고 나서는 것을 좋아한다.", type: "소양", isKey: true },
+    { t: "호기심이 많아 새로운 유행이나 소식을 빨리 접하려 한다.", type: "소양", isKey: false },
+    { t: "말이 다소 빠르고 재치 있는 농담을 즐겨 한다.", type: "소양", isKey: false },
+    { t: "일의 시작은 화려하나 마무리가 다소 흐지부지될 때가 있다.", type: "소양", isKey: false },
+    { t: "다혈질적인 면이 있어 감정 변화의 기복이 큰 편이다.", type: "소양", isKey: false },
+    { t: "깊이 고민하기보다는 그때그때의 느낌에 따라 행동한다.", type: "소양", isKey: false },
+    { t: "외모나 차림새를 가꾸는 것에 관심이 많고 감각적이다.", type: "소양", isKey: false },
+    { t: "분위기 파악을 잘하며 사람들과 어울리는 것을 좋아한다.", type: "소양", isKey: false },
+    { t: "의리가 있고 불의를 보면 참지 못하는 정의로운 성격이다.", type: "소양", isKey: false },
+    { t: "한 가지 일에 진득하게 집중하기보다 여러 일을 동시에 벌인다.", type: "소양", isKey: false },
+    { t: "창의적이고 예술적인 감각이 있다는 소리를 듣는다.", type: "소양", isKey: false },
+    { t: "주변의 시선을 의식하여 체면을 중시하는 경향이 있다.", type: "소양", isKey: false },
+    { t: "궁금한 것은 참지 못하고 바로 질문하거나 찾아본다.", type: "소양", isKey: false },
+    { t: "사람들에게 친절하고 싹싹하다는 평가를 자주 받는다.", type: "소양", isKey: false },
+    { t: "계획을 세워 꼼꼼히 실행하기보다는 즉흥적인 활동이 많다.", type: "소양", isKey: false },
+    { t: "때로는 경솔하다는 오해를 받을 정도로 말이 앞설 때가 있다.", type: "소양", isKey: false },
+    // 태음인 (20문항)
+    { t: "한 번 시작한 일은 결과가 나올 때까지 끈기 있게 지속한다.", type: "태음", isKey: true },
+    { t: "마음이 너그럽고 관대하여 웬만한 갈등은 수용하고 넘어간다.", type: "태음", isKey: true },
+    { t: "속마음을 겉으로 잘 드러내지 않아 신중하다는 평을 듣는다.", type: "태음", isKey: true },
+    { t: "변화나 도전을 하기보다 현재의 안정된 상태를 유지하고 싶어 한다.", type: "태음", isKey: true },
+    { t: "무엇이든 잘 먹고 식욕이 왕성하며 체격이 건실한 편이다.", type: "태음", isKey: true },
+    { t: "매사에 신중하고 진중하며 행동이 다소 느린 편이다.", type: "태음", isKey: false },
+    { t: "실익과 실리를 중시하며 자기 것을 챙기는 능력이 좋다.", type: "태음", isKey: false },
+    { t: "보수적인 성향이 있으며 관습이나 규칙을 잘 준수한다.", type: "태음", isKey: false },
+    { t: "사람들과의 관계에서 원만함을 유지하려 노력한다.", type: "태음", isKey: false },
+    { t: "가끔 게으름을 부리고 싶을 때는 한없이 늘어지기도 한다.", type: "태음", isKey: false },
+    { t: "한 장소에 오래 머물며 진득하게 일하는 것을 선호한다.", type: "태음", isKey: false },
+    { t: "남의 말을 잘 들어주며 포용력이 있다는 소리를 듣는다.", type: "태음", isKey: false },
+    { t: "새로운 물건보다 손에 익은 물건을 오래 사용하는 편이다.", type: "태음", isKey: false },
+    { t: "자기 영역에 대한 애착이 강하며 가정을 중시한다.", type: "태음", isKey: false },
+    { t: "말수가 적고 생각이 깊어 진지하다는 인상을 준다.", type: "태음", isKey: false },
+    { t: "위기 상황에서도 크게 당황하지 않고 듬직하게 대처한다.", type: "태음", isKey: false },
+    { t: "가끔은 고집이 세고 자기 생각대로만 움직이려 한다.", type: "태음", isKey: false },
+    { t: "축적하고 모으는 것을 좋아하며 경제적인 관념이 뚜렷하다.", type: "태음", isKey: false },
+    { t: "주변을 편안하게 만드는 푸근한 매력이 있다.", type: "태음", isKey: false },
+    { t: "소심할 때는 한없이 조심스러워지고 겁이 많아질 때가 있다.", type: "태음", isKey: false },
+    // 소음인 (20문항)
+    { t: "매사에 세심하고 꼼꼼하며 사소한 부분까지 체크한다.", type: "소음", isKey: true },
+    { t: "논리적이고 분석적인 사고를 즐기며 조리 있게 말한다.", type: "소음", isKey: true },
+    { t: "예의가 바르고 타인에게 결례를 범하지 않으려 매우 조심한다.", type: "소음", isKey: true },
+    { t: "작은 일에도 걱정이 많고 불안함을 느끼는 성향이 있다.", type: "소음", isKey: true },
+    { t: "신체적으로 소화 능력이 약하거나 기력이 쉽게 소진되는 편이다.", type: "소음", isKey: true },
+    { t: "내성적이고 정적인 활동(독서, 사색 등)을 선호한다.", type: "소음", isKey: false },
+    { t: "한 번 마음이 상하면 그 감정이 꽤 오랫동안 머릿속에 남는다.", type: "소음", isKey: false },
+    { t: "원칙과 매뉴얼을 중시하며 계획대로 움직이는 것을 좋아한다.", type: "소음", isKey: false },
+    { t: "대인관계가 좁지만 깊고 신뢰 중심적인 관계를 맺는다.", type: "소음", isKey: false },
+    { t: "자신만의 확실한 가치관이나 전문적인 지식을 고집하는 경향이 있다.", type: "소음", isKey: false },
+    { t: "남의 눈에 띄는 것보다 뒤에서 묵묵히 돕는 역할을 선호한다.", type: "소음", isKey: false },
+    { t: "완벽주의적인 성향이 있어 스스로를 피곤하게 만들기도 한다.", type: "소음", isKey: false },
+    { t: "낯선 장소나 사람들과의 만남이 다소 조심스럽고 어렵다.", type: "소음", isKey: false },
+    { t: "관찰력이 뛰어나 남들이 놓치는 작은 변화를 잘 잡아낸다.", type: "소음", isKey: false },
+    { t: "차분하고 조용한 목소리로 조리 있게 의견을 피력한다.", type: "소음", isKey: false },
+    { t: "가끔은 지나치게 예민하다는 평가를 받을 때가 있다.", type: "소음", isKey: false },
+    { t: "금전 관리나 시간 관리를 매우 철저하게 하는 편이다.", type: "소음", isKey: false },
+    { t: "주변 정리 정돈이 잘 되어 있어야 마음이 편안하다.", type: "소음", isKey: false },
+    { t: "자신의 속마음을 믿을 수 있는 소수에게만 털어놓는다.", type: "소음", isKey: false },
+    { t: "실수를 하지 않으려고 확인에 확인을 거듭하는 습관이 있다.", type: "소음", isKey: false }
+];
+
+// 질문 섞기
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+const shuffledQuestions = shuffle([...rawQuestions]);
+const quizContainer = document.getElementById('quiz');
+
+// 질문 생성
+shuffledQuestions.forEach((q, index) => {
+    const block = document.createElement('div');
+    block.className = 'question-block';
+    block.id = `block-${index}`;
+    block.innerHTML = `
+        <span class="question-text">${index + 1}. ${q.t}</span>
+        <div class="options">
+            <span class="option-label">전혀아님</span>
+            ${[1, 2, 3, 4, 5].map(v => `
+                <div class="option-item">
+                    <input type="radio" name="q${index}" value="${v}" onclick="updateProgress()">
+                </div>
+            `).join('')}
+            <span class="option-label">매우그러함</span>
+        </div>
+    `;
+    quizContainer.appendChild(block);
+});
+
+function updateProgress() {
+    const answered = document.querySelectorAll('input[type="radio"]:checked').length;
+    document.getElementById('progressText').innerText = `${answered} / 80`;
+    document.getElementById('progressFill').style.width = (answered / 80 * 100) + '%';
+}
+
+function calculateResult() {
+    let scores = { "태양": 0, "소양": 0, "태음": 0, "소음": 0 };
+    let totalWeighted = 0;
+    let firstMissing = -1;
+
+    for (let i = 0; i < 80; i++) {
+        const selected = document.querySelector(`input[name="q${i}"]:checked`);
+        if (!selected) {
+            if (firstMissing === -1) firstMissing = i;
+            continue;
+        }
+        const val = parseInt(selected.value);
+        const weight = shuffledQuestions[i].isKey ? 1.5 : 1.0;
+        scores[shuffledQuestions[i].type] += (val * weight);
+        totalWeighted += (val * weight);
+    }
+
+    if (firstMissing !== -1) {
+        alert(`${firstMissing + 1}번 질문이 빠졌습니다. 해당 위치로 이동합니다.`);
+        const el = document.getElementById(`block-${firstMissing}`);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.backgroundColor = '#fff0f0';
+        setTimeout(() => el.style.backgroundColor = 'transparent', 2000);
+        return;
+    }
+
+    // 결과 처리
+    const charts = document.getElementById('charts');
+    const summary = document.getElementById('summary');
+    charts.innerHTML = '';
+    const colors = { "태양": "#ff6b6b", "소양": "#fcc419", "태음": "#51cf66", "소음": "#339af0" };
+    
+    const results = Object.keys(scores).map(type => ({
+        name: type,
+        pct: (scores[type] / totalWeighted * 100).toFixed(1)
+    })).sort((a, b) => b.pct - a.pct);
+
+    results.forEach(res => {
+        charts.innerHTML += `
+            <div class="type-row">
+                <div class="type-info"><span>${res.name}인 성향</span><span>${res.pct}%</span></div>
+                <div class="bar-bg"><div class="bar-fill" style="width: ${res.pct}%; background: ${colors[res.name]};"></div></div>
+            </div>`;
+    });
+
+    summary.innerHTML = `검사 결과, 당신은 <strong>${results[0].name}인</strong> 기질이장장하게 나타납니다. (주요 성향: ${results[0].pct}%)`;
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
